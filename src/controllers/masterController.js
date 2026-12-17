@@ -18,8 +18,26 @@ const parseId = (req) => {
 
 export const meta = (_req, res) => res.json(masterMetaView());
 
+const toPosInt = (v, fallback) => {
+  const n = Number.parseInt(v, 10);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+};
+
 export async function list(req, res) {
-  const rows = await masterModel.list(getMaster(req), { activeOnly: req.query.active === 'true' });
+  const m = getMaster(req);
+
+  if (req.query.page !== undefined) {
+    const result = await masterModel.listPaged(m, {
+      search: typeof req.query.search === 'string' ? req.query.search : '',
+      sort: typeof req.query.sort === 'string' ? req.query.sort : undefined,
+      dir: req.query.dir === 'desc' ? 'desc' : 'asc',
+      page: toPosInt(req.query.page, 1),
+      pageSize: Math.min(toPosInt(req.query.pageSize, 10), 100),
+    });
+    return res.json({ ...result, rows: masterListView(result.rows) });
+  }
+
+  const rows = await masterModel.list(m, { activeOnly: req.query.active === 'true' });
   res.json(masterListView(rows));
 }
 
@@ -46,7 +64,16 @@ export async function update(req, res) {
 
 export async function remove(req, res) {
   const m = getMaster(req);
-  if (!(await masterModel.remove(m, parseId(req))))
-    throw new HttpError(404, `${m.singular} not found`);
+  const id = parseId(req);
+
+  const inUse = await masterModel.countUsage(req.params.master, id);
+  if (inUse > 0) {
+    throw new HttpError(
+      409,
+      `This ${m.singular.toLowerCase()} is used by ${inUse} saved configuration${inUse === 1 ? '' : 's'} and cannot be deleted. Mark it inactive instead.`,
+    );
+  }
+
+  if (!(await masterModel.remove(m, id))) throw new HttpError(404, `${m.singular} not found`);
   res.status(204).end();
 }
