@@ -34,7 +34,8 @@ export function parseUserInput(body, { partial }) {
   }
   if (has('user_type_id') || has('user_type')) {
     const id = has('user_type') ? USER_TYPES[body.user_type] : Number(body.user_type_id);
-    if (!Object.values(USER_TYPES).includes(id)) errors.user_type = `User type must be one of: ${Object.keys(USER_TYPES).join(', ')}`;
+    if (!Object.values(USER_TYPES).includes(id))
+      errors.user_type = `User type must be one of: ${Object.keys(USER_TYPES).join(', ')}`;
     else out.user_type_id = id;
   }
   if (has('is_active')) out.is_active = body.is_active === true || body.is_active === 'true';

@@ -2,7 +2,10 @@ import jwt from 'jsonwebtoken';
 import { authConfig } from '../config/auth.config.js';
 
 export const signToken = (user) =>
-  jwt.sign({ sub: String(user.id) }, process.env.JWT_SECRET, { expiresIn: authConfig.jwtExpiresIn, algorithm: 'HS256' });
+  jwt.sign({ sub: String(user.id) }, process.env.JWT_SECRET, {
+    expiresIn: authConfig.jwtExpiresIn,
+    algorithm: 'HS256',
+  });
 
 // Returns the user id, or null if the token is missing/invalid/expired.
 export function verifyToken(token) {

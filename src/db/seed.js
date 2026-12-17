@@ -26,7 +26,11 @@ function range(a, b) {
 }
 
 const slugify = (s) =>
-  s.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  s
+    .toLowerCase()
+    .replace(/&/g, 'and')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
 
 async function seed() {
   const client = await pool.connect();
@@ -62,7 +66,10 @@ async function seed() {
     // Other modules stay NULL ("price not set") until entered in Masters → Modules.
     const kitPrices = { Puppetry: 18000, 'Wood Working': 6000, 'AR / VR': 9000 };
     for (const [name, price] of Object.entries(kitPrices)) {
-      await client.query(`UPDATE modules SET kit_unit_price = $1 WHERE name = $2 AND kit_unit_price IS NULL`, [price, name]);
+      await client.query(
+        `UPDATE modules SET kit_unit_price = $1 WHERE name = $2 AND kit_unit_price IS NULL`,
+        [price, name],
+      );
     }
 
     for (const n of [1, 2, 3, 4, 5]) {
@@ -73,8 +80,22 @@ async function seed() {
     }
 
     const training = [
-      ['On-site training', 'on_site', 'Our trainers visit your campus. Flat workshop fee per module.', 90000, 'session', 10],
-      ['Off-site training', 'off_site', 'Teachers train at a Makerspace Masters facility. Priced per teacher.', 14000, 'teacher', 20],
+      [
+        'On-site training',
+        'on_site',
+        'Our trainers visit your campus. Flat workshop fee per module.',
+        90000,
+        'session',
+        10,
+      ],
+      [
+        'Off-site training',
+        'off_site',
+        'Teachers train at a Makerspace Masters facility. Priced per teacher.',
+        14000,
+        'teacher',
+        20,
+      ],
     ];
     for (const [name, code, description, price, unit, sort] of training) {
       await client.query(
@@ -85,9 +106,19 @@ async function seed() {
     }
 
     const labItems = [
-      ['Outer Wall', 'outer_wall', 'Wall color, graphic and lab name sign for the wall facing the corridor.', 10],
+      [
+        'Outer Wall',
+        'outer_wall',
+        'Wall color, graphic and lab name sign for the wall facing the corridor.',
+        10,
+      ],
       ['Theme Door', 'theme_door', 'Themed door for the lab entrance.', 20], // assumed description
-      ['Internal Theme', 'internal_theme', 'Internal room theme, graphics and furniture layout.', 30], // assumed description
+      [
+        'Internal Theme',
+        'internal_theme',
+        'Internal room theme, graphics and furniture layout.',
+        30,
+      ], // assumed description
     ];
     for (const [name, code, description, sort] of labItems) {
       await client.query(
@@ -118,7 +149,11 @@ async function seed() {
       ['default_rooms', '2', 'Default rooms allocated'],
       ['default_students_per_room', '100', 'Default students per room'],
       ['default_workstations_per_room', '15', 'Default workstations per room'],
-      ['max_modules_per_room', '2', 'Most modules that fit in one lab room (3 modules => at least 2 rooms)'],
+      [
+        'max_modules_per_room',
+        '2',
+        'Most modules that fit in one lab room (3 modules => at least 2 rooms)',
+      ],
     ];
     for (const [key, value, description] of settings) {
       await client.query(
@@ -153,14 +188,18 @@ async function seedUsers() {
     }
     if (validatePassword(password)) throw new Error(`${prefix}_PASSWORD is too short`);
     if (process.env.NODE_ENV === 'production' && /^ChangeMe/i.test(password)) {
-      throw new Error(`${prefix}_PASSWORD still has the example value — set a real one before seeding production`);
+      throw new Error(
+        `${prefix}_PASSWORD still has the example value — set a real one before seeding production`,
+      );
     }
     if (await userModel.findByEmail(email)) {
       console.log(`user ${email} already exists`);
       continue;
     }
     await createUser({ name, email, password, user_type_id });
-    console.log(`created ${email} (${Object.keys(USER_TYPES).find((k) => USER_TYPES[k] === user_type_id)})`);
+    console.log(
+      `created ${email} (${Object.keys(USER_TYPES).find((k) => USER_TYPES[k] === user_type_id)})`,
+    );
   }
 }
 

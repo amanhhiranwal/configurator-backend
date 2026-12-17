@@ -7,13 +7,20 @@ import { asyncHandler } from '../middleware/error.js';
 
 const router = Router();
 const use = authorize(PERMISSIONS.CONFIGURATOR_USE);
-const readQuotes = authorizeAny(PERMISSIONS.CONFIGURATIONS_READ_OWN, PERMISSIONS.CONFIGURATIONS_READ_ALL);
+const readQuotes = authorizeAny(
+  PERMISSIONS.CONFIGURATIONS_READ_OWN,
+  PERMISSIONS.CONFIGURATIONS_READ_ALL,
+);
 
 router.get('/bootstrap', use, asyncHandler(configurator.bootstrap));
 router.post('/estimate', use, asyncHandler(configurator.estimate));
 
 router.get('/configurations', readQuotes, asyncHandler(configurations.list));
 router.get('/configurations/:id', readQuotes, asyncHandler(configurations.get));
-router.post('/configurations', authorize(PERMISSIONS.CONFIGURATIONS_CREATE), asyncHandler(configurations.create));
+router.post(
+  '/configurations',
+  authorize(PERMISSIONS.CONFIGURATIONS_CREATE),
+  asyncHandler(configurations.create),
+);
 
 export default router;

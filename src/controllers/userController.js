@@ -20,7 +20,11 @@ const loadUser = async (req) => {
 
 // Never leave the system without an active admin.
 async function assertNotLastAdmin(target) {
-  if (target.user_type_id === USER_TYPES.admin && target.is_active && (await userModel.countActiveAdmins(USER_TYPES.admin)) <= 1) {
+  if (
+    target.user_type_id === USER_TYPES.admin &&
+    target.is_active &&
+    (await userModel.countActiveAdmins(USER_TYPES.admin)) <= 1
+  ) {
     throw new HttpError(409, 'At least one active admin is required');
   }
 }
@@ -45,7 +49,8 @@ export async function update(req, res) {
   const input = parseUserInput(req.body || {}, { partial: true });
   const isSelf = target.id === req.user.id;
 
-  const changesType = input.user_type_id !== undefined && input.user_type_id !== target.user_type_id;
+  const changesType =
+    input.user_type_id !== undefined && input.user_type_id !== target.user_type_id;
   const deactivates = input.is_active === false && target.is_active;
   if (isSelf && (changesType || deactivates)) {
     throw new HttpError(400, 'You cannot change your own user type or deactivate your own account');

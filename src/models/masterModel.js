@@ -41,7 +41,10 @@ async function inTransaction(fn) {
 
 export async function list(master, { activeOnly = false } = {}) {
   const where = activeOnly ? 'WHERE t.is_active = TRUE' : '';
-  const order = master.orderBy.split(',').map((c) => `t.${c.trim()}`).join(', ');
+  const order = master.orderBy
+    .split(',')
+    .map((c) => `t.${c.trim()}`)
+    .join(', ');
   const { rows } = await pool.query(`${selectSql(master)} ${where} ORDER BY ${order}`);
   return rows;
 }
@@ -74,7 +77,9 @@ export async function update(master, id, values, body) {
         [...cols.map((c) => values[c]), id],
       );
       if (!rowCount) return false;
-    } else if (!(await client.query(`SELECT 1 FROM ${master.table} WHERE id = $1`, [id])).rowCount) {
+    } else if (
+      !(await client.query(`SELECT 1 FROM ${master.table} WHERE id = $1`, [id])).rowCount
+    ) {
       return false;
     }
     await saveLinks(client, master, id, body);

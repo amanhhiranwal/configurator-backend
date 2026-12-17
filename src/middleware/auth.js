@@ -26,7 +26,10 @@ export const authorize =
   (...required) =>
   (req, _res, next) => {
     const missing = required.filter((p) => !can(req, p));
-    if (missing.length) return next(new HttpError(403, 'You do not have permission to do this', { required: missing }));
+    if (missing.length)
+      return next(
+        new HttpError(403, 'You do not have permission to do this', { required: missing }),
+      );
     return next();
   };
 
@@ -36,4 +39,6 @@ export const authorizeAny =
   (req, _res, next) =>
     options.some((p) => can(req, p))
       ? next()
-      : next(new HttpError(403, 'You do not have permission to do this', { required_any: options }));
+      : next(
+          new HttpError(403, 'You do not have permission to do this', { required_any: options }),
+        );

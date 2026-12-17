@@ -31,7 +31,10 @@ export const me = (req, res) => res.json(sessionView(req.user));
 // Public sign-up: only when ALLOW_SELF_REGISTRATION=true, and always as the default (non-admin) user type.
 export async function register(req, res) {
   if (!authConfig.allowSelfRegistration) throw new HttpError(403, 'Self-registration is disabled');
-  const input = parseUserInput({ name: req.body?.name, email: req.body?.email, password: req.body?.password }, { partial: false });
+  const input = parseUserInput(
+    { name: req.body?.name, email: req.body?.email, password: req.body?.password },
+    { partial: false },
+  );
   const user = await createUser(input);
   res.status(201).json(sessionView(user, signToken(user)));
 }
@@ -39,7 +42,9 @@ export async function register(req, res) {
 export async function changePassword(req, res) {
   const { current_password: current, new_password: next } = req.body || {};
   if (!(await verifyPassword(String(current || ''), req.user.password_hash))) {
-    throw new HttpError(400, 'Validation failed', { current_password: 'Current password is incorrect' });
+    throw new HttpError(400, 'Validation failed', {
+      current_password: 'Current password is incorrect',
+    });
   }
   const msg = validatePassword(next);
   if (msg) throw new HttpError(400, 'Validation failed', { new_password: msg });

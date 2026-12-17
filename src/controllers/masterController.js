@@ -46,6 +46,7 @@ export async function update(req, res) {
 
 export async function remove(req, res) {
   const m = getMaster(req);
-  if (!(await masterModel.remove(m, parseId(req)))) throw new HttpError(404, `${m.singular} not found`);
+  if (!(await masterModel.remove(m, parseId(req))))
+    throw new HttpError(404, `${m.singular} not found`);
   res.status(204).end();
 }

@@ -4,7 +4,11 @@ import { HttpError } from '../middleware/error.js';
 import * as catalogModel from '../models/catalogModel.js';
 import * as configurationModel from '../models/configurationModel.js';
 import { calculateQuote } from '../services/pricingService.js';
-import { configurationCreatedView, configurationDetailView, configurationListView } from '../views/configurationView.js';
+import {
+  configurationCreatedView,
+  configurationDetailView,
+  configurationListView,
+} from '../views/configurationView.js';
 
 const seesAll = (req) => can(req, PERMISSIONS.CONFIGURATIONS_READ_ALL);
 
@@ -15,7 +19,8 @@ export async function list(req, res) {
 export async function get(req, res) {
   const row = await configurationModel.findById(Number(req.params.id) || 0);
   // 404 (not 403) for someone else's quote so ids can't be probed
-  if (!row || (!seesAll(req) && row.created_by !== req.user.id)) throw new HttpError(404, 'Configuration not found');
+  if (!row || (!seesAll(req) && row.created_by !== req.user.id))
+    throw new HttpError(404, 'Configuration not found');
   res.json(configurationDetailView(row));
 }
 
