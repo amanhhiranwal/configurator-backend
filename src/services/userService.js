@@ -38,17 +38,30 @@ export function parseUserInput(body, { partial }) {
       errors.user_type = `User type must be one of: ${Object.keys(USER_TYPES).join(', ')}`;
     else out.user_type_id = id;
   }
-  if (has('is_active')) out.is_active = body.is_active === true || body.is_active === 'true';
+  if (has('is_active')) {
+    const v = body.is_active;
+    if (v === true || v === 'true') out.is_active = true;
+    else if (v === false || v === 'false') out.is_active = false;
+    else errors.is_active = 'is_active must be true or false';
+  }
 
   if (Object.keys(errors).length) throw new HttpError(400, 'Validation failed', errors);
   return out;
 }
 
 export async function createUser({ name, email, password, user_type_id }) {
+  await assertEmailFree(email);
   return userModel.create({
     name,
     email,
     passwordHash: await hashPassword(password),
     userTypeId: user_type_id ?? USER_TYPES[authConfig.defaultUserType],
   });
+}
+
+export async function assertEmailFree(email, exceptId = null) {
+  const existing = await userModel.findByEmail(email);
+  if (existing && existing.id !== exceptId) {
+    throw new HttpError(409, 'Validation failed', { email: 'This email is already in use' });
+  }
 }

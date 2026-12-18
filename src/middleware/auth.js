@@ -1,21 +1,24 @@
 import { permissionsFor } from '../config/auth.config.js';
-import { verifyToken } from '../services/tokenService.js';
+import { refreshedTokenFor, verifyToken } from '../services/tokenService.js';
 import * as userModel from '../models/userModel.js';
 import { HttpError, asyncHandler } from './error.js';
 
 // 401 unless a valid Bearer token for an existing, active user is supplied. Sets req.user.
 // The user is re-read from the DB on every request so deactivation / role changes apply immediately.
-export const authenticate = asyncHandler(async (req, _res, next) => {
+export const authenticate = asyncHandler(async (req, res, next) => {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
-  const userId = token && verifyToken(token);
-  if (!userId) throw new HttpError(401, 'Authentication required');
+  const claims = token && verifyToken(token);
+  if (!claims) throw new HttpError(401, 'Authentication required');
 
-  const user = await userModel.findById(userId);
+  const user = await userModel.findById(claims.id);
   if (!user || !user.is_active) throw new HttpError(401, 'Authentication required');
 
   req.user = user;
   req.permissions = permissionsFor(user.user_type);
+
+  const fresh = refreshedTokenFor(user, claims);
+  if (fresh) res.setHeader('X-Refreshed-Token', fresh);
   next();
 });
 

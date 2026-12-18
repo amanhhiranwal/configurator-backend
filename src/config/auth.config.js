@@ -18,6 +18,7 @@ export const PERMISSIONS = Object.freeze({
   CONFIGURATIONS_READ_OWN: 'configurations:read_own',
   CONFIGURATIONS_READ_ALL: 'configurations:read_all',
   USERS_MANAGE: 'users:manage',
+  AUDIT_READ: 'audit:read',
 });
 
 export const ROLE_PERMISSIONS = Object.freeze({
@@ -36,6 +37,9 @@ export const authConfig = Object.freeze({
   minPasswordLength: 8,
   loginMaxAttempts: 10, // failed logins per IP+email ...
   loginWindowMs: 15 * 60 * 1000, // ... within this window
+  appUrl: process.env.APP_URL || 'http://localhost:5173',
+  resetTokenTtlMinutes: 60,
+  sessionMaxHours: Number(process.env.SESSION_MAX_HOURS || 168),
 });
 
 // ---- helpers (derived, don't edit) --------------------------------------------------------

@@ -3,7 +3,9 @@ import { buildValues } from '../masters/validate.js';
 import { HttpError } from '../middleware/error.js';
 import * as masterModel from '../models/masterModel.js';
 import { masterListView, masterMetaView, masterRowView } from '../views/masterView.js';
+import { logAudit } from '../services/auditService.js';
 
+const labelOf = (m, row) => row?.[m.displayField] ?? null;
 const getMaster = (req) => {
   const m = Object.hasOwn(masters, req.params.master) ? masters[req.params.master] : null;
   if (!m) throw new HttpError(404, `Unknown master "${req.params.master}"`);
@@ -51,14 +53,34 @@ export async function get(req, res) {
 export async function create(req, res) {
   const m = getMaster(req);
   const values = buildValues(m, req.body || {}, { partial: false });
-  res.status(201).json(masterRowView(await masterModel.create(m, values, req.body || {})));
+  const row = await masterModel.create(m, values, req.body || {});
+  await logAudit({
+    actor: req.user,
+    action: 'CREATE',
+    entityType: req.params.master,
+    entityId: row.id,
+    entityLabel: labelOf(m, row),
+    after: row,
+  });
+  res.status(201).json(masterRowView(row));
 }
 
 export async function update(req, res) {
   const m = getMaster(req);
+  const id = parseId(req);
   const values = buildValues(m, req.body || {}, { partial: true });
-  const row = await masterModel.update(m, parseId(req), values, req.body || {});
+  const before = await masterModel.findById(m, id);
+  const row = await masterModel.update(m, id, values, req.body || {});
   if (!row) throw new HttpError(404, `${m.singular} not found`);
+  await logAudit({
+    actor: req.user,
+    action: 'UPDATE',
+    entityType: req.params.master,
+    entityId: id,
+    entityLabel: labelOf(m, row),
+    before,
+    after: row,
+  });
   res.json(masterRowView(row));
 }
 
@@ -74,6 +96,15 @@ export async function remove(req, res) {
     );
   }
 
+  const before = await masterModel.findById(m, id);
   if (!(await masterModel.remove(m, id))) throw new HttpError(404, `${m.singular} not found`);
+  await logAudit({
+    actor: req.user,
+    action: 'DELETE',
+    entityType: req.params.master,
+    entityId: id,
+    entityLabel: labelOf(m, before),
+    before,
+  });
   res.status(204).end();
 }

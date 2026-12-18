@@ -1,14 +1,16 @@
 import { USER_TYPES } from '../config/auth.config.js';
 import { HttpError } from '../middleware/error.js';
 import { hashPassword } from '../services/passwordService.js';
-import { createUser, parseUserInput } from '../services/userService.js';
+import { createUser, parseUserInput, assertEmailFree } from '../services/userService.js';
 import * as userModel from '../models/userModel.js';
 import { listUserTypes } from '../models/userTypeModel.js';
 import { userListView, userView } from '../views/userView.js';
+import { sendResetLink } from '../services/passwordResetService.js';
+import { logAudit } from '../services/auditService.js';
 
 const parseId = (req) => {
   const id = Number(req.params.id);
-  if (!Number.isInteger(id)) throw new HttpError(400, 'Invalid id');
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647) throw new HttpError(400, 'Invalid id');
   return id;
 };
 
@@ -37,16 +39,25 @@ export const get = async (req, res) => res.json(userView(await loadUser(req)));
 
 export async function create(req, res) {
   const input = parseUserInput(req.body || {}, { partial: false });
-  if (input.user_type_id === undefined && !req.body?.user_type && !req.body?.user_type_id) {
-    // admins must choose explicitly when creating accounts through this endpoint
+  if (input.user_type_id === undefined)
     throw new HttpError(400, 'Validation failed', { user_type: 'User type is required' });
-  }
-  res.status(201).json(userView(await createUser(input)));
+
+  const created = await createUser(input);
+  await logAudit({
+    actor: req.user,
+    action: 'CREATE',
+    entityType: 'user',
+    entityId: created.id,
+    entityLabel: created.email,
+    after: created,
+  });
+  res.status(201).json(userView(created));
 }
 
 export async function update(req, res) {
   const target = await loadUser(req);
   const input = parseUserInput(req.body || {}, { partial: true });
+  if (input.email !== undefined) await assertEmailFree(input.email, target.id);
   const isSelf = target.id === req.user.id;
 
   const changesType =
@@ -59,13 +70,45 @@ export async function update(req, res) {
 
   const { password, ...fields } = input;
   if (password) fields.password_hash = await hashPassword(password);
-  res.json(userView(await userModel.update(target.id, fields)));
+
+  const updated = await userModel.update(target.id, fields);
+  await logAudit({
+    actor: req.user,
+    action: 'UPDATE',
+    entityType: 'user',
+    entityId: target.id,
+    entityLabel: updated.email,
+    before: target,
+    after: password ? { ...updated, password_changed: true } : updated,
+  });
+  res.json(userView(updated));
 }
 
 export async function remove(req, res) {
   const target = await loadUser(req);
   if (target.id === req.user.id) throw new HttpError(400, 'You cannot delete your own account');
   await assertNotLastAdmin(target);
-  await userModel.remove(target.id);
+  try {
+    await userModel.remove(target.id);
+  } catch (err) {
+    if (err.code === '23503')
+      throw new HttpError(409, 'This user has linked records. Deactivate the account instead.');
+    throw err;
+  }
+  await logAudit({
+    actor: req.user,
+    action: 'DELETE',
+    entityType: 'user',
+    entityId: target.id,
+    entityLabel: target.email,
+    before: target,
+  });
+  res.status(204).end();
+}
+
+export async function sendReset(req, res) {
+  const target = await loadUser(req);
+  if (!target.is_active) throw new HttpError(409, 'This account is disabled');
+  await sendResetLink(target); // awaited so the admin sees mail failures
   res.status(204).end();
 }

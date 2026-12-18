@@ -6,6 +6,8 @@ import { signToken } from '../services/tokenService.js';
 import { createUser, parseUserInput, validatePassword } from '../services/userService.js';
 import * as userModel from '../models/userModel.js';
 import { sessionView } from '../views/userView.js';
+import * as resetModel from '../models/passwordResetModel.js';
+import { hashToken, sendResetLink } from '../services/passwordResetService.js';
 
 export async function login(req, res) {
   const email = String(req.body?.email || '').trim();
@@ -49,5 +51,26 @@ export async function changePassword(req, res) {
   const msg = validatePassword(next);
   if (msg) throw new HttpError(400, 'Validation failed', { new_password: msg });
   await userModel.update(req.user.id, { password_hash: await hashPassword(next) });
+  res.status(204).end();
+}
+
+// Always answers the same way so the endpoint can't be used to discover which emails exist.
+export async function forgotPassword(req, res) {
+  const email = String(req.body?.email || '').trim();
+  if (!email) throw new HttpError(400, 'Validation failed', { email: 'Email is required' });
+  const user = await userModel.findByEmail(email);
+  if (user?.is_active) {
+    sendResetLink(user).catch((err) => console.error('Reset email failed:', err));
+  }
+  res.json({ message: 'If that email is registered, a reset link has been sent.' });
+}
+
+export async function resetPassword(req, res) {
+  const token = String(req.body?.token || '');
+  const next = req.body?.new_password;
+  const msg = validatePassword(next);
+  if (msg) throw new HttpError(400, 'Validation failed', { new_password: msg });
+  const ok = token && (await resetModel.consumeAndSetPassword(hashToken(token), await hashPassword(next)));
+  if (!ok) throw new HttpError(400, 'This reset link is invalid or has expired');
   res.status(204).end();
 }
