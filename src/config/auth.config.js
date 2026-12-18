@@ -18,6 +18,7 @@ export const PERMISSIONS = Object.freeze({
   CONFIGURATIONS_READ_OWN: 'configurations:read_own',
   CONFIGURATIONS_READ_ALL: 'configurations:read_all',
   USERS_MANAGE: 'users:manage',
+  AUDIT_READ: 'audit:read',
 });
 
 export const ROLE_PERMISSIONS = Object.freeze({
@@ -36,6 +37,9 @@ export const authConfig = Object.freeze({
   minPasswordLength: 8,
   loginMaxAttempts: 10, // failed logins per IP+email ...
   loginWindowMs: 15 * 60 * 1000, // ... within this window
+  appUrl: process.env.APP_URL || 'http://localhost:5173',
+  resetTokenTtlMinutes: 60,
+  sessionMaxHours: Number(process.env.SESSION_MAX_HOURS || 168),
 });
 
 // ---- helpers (derived, don't edit) --------------------------------------------------------
@@ -48,14 +52,18 @@ export const permissionsFor = (typeName) => ROLE_PERMISSIONS[typeName] ?? [];
 
 export function assertAuthConfig() {
   const ids = Object.values(USER_TYPES);
-  if (new Set(ids).size !== ids.length) throw new Error('auth.config: USER_TYPES ids must be unique');
+  if (new Set(ids).size !== ids.length)
+    throw new Error('auth.config: USER_TYPES ids must be unique');
   for (const name of Object.keys(USER_TYPES)) {
-    if (!ROLE_PERMISSIONS[name]) throw new Error(`auth.config: ROLE_PERMISSIONS is missing user type "${name}"`);
+    if (!ROLE_PERMISSIONS[name])
+      throw new Error(`auth.config: ROLE_PERMISSIONS is missing user type "${name}"`);
   }
   for (const name of Object.keys(ROLE_PERMISSIONS)) {
-    if (!(name in USER_TYPES)) throw new Error(`auth.config: ROLE_PERMISSIONS has unknown user type "${name}"`);
+    if (!(name in USER_TYPES))
+      throw new Error(`auth.config: ROLE_PERMISSIONS has unknown user type "${name}"`);
   }
-  if (!(authConfig.defaultUserType in USER_TYPES)) throw new Error('auth.config: defaultUserType is not a user type');
+  if (!(authConfig.defaultUserType in USER_TYPES))
+    throw new Error('auth.config: defaultUserType is not a user type');
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
     throw new Error('JWT_SECRET must be set (min 32 chars). Generate one: openssl rand -hex 32');
   }

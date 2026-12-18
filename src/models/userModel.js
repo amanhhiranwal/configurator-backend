@@ -3,7 +3,8 @@ import { pool } from '../db/pool.js';
 const SELECT = `SELECT u.*, t.name AS user_type
                 FROM users u JOIN user_types t ON t.id = u.user_type_id`;
 
-export const findById = (id) => pool.query(`${SELECT} WHERE u.id = $1`, [id]).then((r) => r.rows[0] ?? null);
+export const findById = (id) =>
+  pool.query(`${SELECT} WHERE u.id = $1`, [id]).then((r) => r.rows[0] ?? null);
 
 export const findByEmail = (email) =>
   pool.query(`${SELECT} WHERE lower(u.email) = lower($1)`, [email]).then((r) => r.rows[0] ?? null);
@@ -30,11 +31,15 @@ export async function update(id, fields) {
   return rowCount ? findById(id) : null;
 }
 
-export const remove = (id) => pool.query('DELETE FROM users WHERE id = $1', [id]).then((r) => r.rowCount > 0);
+export const remove = (id) =>
+  pool.query('DELETE FROM users WHERE id = $1', [id]).then((r) => r.rowCount > 0);
 
-export const touchLogin = (id) => pool.query('UPDATE users SET last_login_at = now() WHERE id = $1', [id]);
+export const touchLogin = (id) =>
+  pool.query('UPDATE users SET last_login_at = now() WHERE id = $1', [id]);
 
 export const countActiveAdmins = (adminTypeId) =>
   pool
-    .query('SELECT count(*)::int AS n FROM users WHERE user_type_id = $1 AND is_active', [adminTypeId])
+    .query('SELECT count(*)::int AS n FROM users WHERE user_type_id = $1 AND is_active', [
+      adminTypeId,
+    ])
     .then((r) => r.rows[0].n);

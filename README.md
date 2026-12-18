@@ -5,15 +5,15 @@ This first cut contains the **masters** read from the Figma prototype (Configura
 
 ## Masters
 
-| Master | Table | Source in the Figma flow |
-| --- | --- | --- |
-| Grades | `grades` | Students step, module grade matrix (Grade 1–12) |
-| Modules | `modules` + `module_grades` | Modules step: 10 modules, each curated for a grade range; recommended kit ratio; kit price |
-| Kit Ratios | `kit_ratios` | Ratio step: "1 kit per N students" |
-| Training Modes | `training_modes` | Faculty step: On-site ₹90,000 / session, Off-site ₹14,000 / teacher |
-| Lab Configuration | `lab_config_items` | Outer Wall, Theme Door, Internal Theme |
-| Roles / Boards / Timelines | `roles`, `boards`, `timelines` | Customer details dropdowns |
-| Settings | `settings` | GST 18%, free faculty sessions (2), default rooms / students per room / workstations |
+| Master                     | Table                          | Source in the Figma flow                                                                   |
+| -------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------ |
+| Grades                     | `grades`                       | Students step, module grade matrix (Grade 1–12)                                            |
+| Modules                    | `modules` + `module_grades`    | Modules step: 10 modules, each curated for a grade range; recommended kit ratio; kit price |
+| Kit Ratios                 | `kit_ratios`                   | Ratio step: "1 kit per N students"                                                         |
+| Training Modes             | `training_modes`               | Faculty step: On-site ₹90,000 / session, Off-site ₹14,000 / teacher                        |
+| Lab Configuration          | `lab_config_items`             | Outer Wall, Theme Door, Internal Theme                                                     |
+| Roles / Boards / Timelines | `roles`, `boards`, `timelines` | Customer details dropdowns                                                                 |
+| Settings                   | `settings`                     | GST 18%, free faculty sessions (2), default rooms / students per room / workstations       |
 
 Seed values that were **not visible in the prototype** (assumed, edit in the UI): the option lists for Roles,
 Boards and Timelines (only "Principal", "CBSE", "3–6 months" appear), kit unit prices, the descriptions of
@@ -23,21 +23,21 @@ Theme Door / Internal Theme, and the grade range of **Resin Art** (empty).
 
 Seven steps, mirroring the prototype. State is kept in the browser (draft survives a reload) and priced live by the server.
 
-| # | Step | What happens |
-| --- | --- | --- |
-| 01 | Customer details | Name, email, phone, role, institution, board, location, timeline, comments |
-| 02 | Students | Add grades, enter students per grade (or section-wise) |
-| 03 | Modules | A: module × grade matrix · B: kit ratio per module (+ per-grade kit override) · C: rooms and module-to-room layout |
-| 04 | Faculty | On-site / off-site training; then "Add infrastructure theme?" |
-| 05 | Lab configuration | Outer Wall / Theme Door / Internal Theme per room (skipped if you answer No) |
-| 06 | Review | Summary with Edit links |
-| 07 | Pricing | Itemised quote → **Save quote** (stored in `configurations`, listed under *Saved quotes*) |
+| #   | Step              | What happens                                                                                                       |
+| --- | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 01  | Customer details  | Name, email, phone, role, institution, board, location, timeline, comments                                         |
+| 02  | Students          | Add grades, enter students per grade (or section-wise)                                                             |
+| 03  | Modules           | A: module × grade matrix · B: kit ratio per module (+ per-grade kit override) · C: rooms and module-to-room layout |
+| 04  | Faculty           | On-site / off-site training; then "Add infrastructure theme?"                                                      |
+| 05  | Lab configuration | Outer Wall / Theme Door / Internal Theme per room (skipped if you answer No)                                       |
+| 06  | Review            | Summary with Edit links                                                                                            |
+| 07  | Pricing           | Itemised quote → **Save quote** (stored in `configurations`, listed under _Saved quotes_)                          |
 
 ### Pricing rules (`backend/src/pricing/calculate.js`)
 
 - Kits per lab for a module = Σ over its ticked grades of `ceil(students ÷ students_per_kit)` (overridable per grade).
 - Every room containing the module gets a full kit set: `kits × kit_unit_price` ("Puppetry Lab 1 Kits", "Puppetry Lab 2 Kits"…).
-- On-site training: flat fee per module (covers `free_faculty_sessions`); each extra session adds the fee again per module. *(assumption)*
+- On-site training: flat fee per module (covers `free_faculty_sessions`); each extra session adds the fee again per module. _(assumption)_
 - Off-site training: price × number of teachers.
 - Lab configuration items: price per room (empty price = "On request", counted as ₹0).
 - GST (`gst_percent` setting) on the subtotal. A module with no kit price counts as ₹0 and is flagged "Price not set".
@@ -96,14 +96,14 @@ backend/src
   (`ALLOW_SELF_REGISTRATION=true` enables it; new accounts are always the default non-admin type).
 - Seeded accounts come from `SEED_*` values in `.env` (see `.env.example`; change them for anything non-local).
 
-| Permission | admin | users |
-| --- | :-: | :-: |
-| `configurator:use` (wizard data + live estimate) | ✓ | ✓ |
-| `configurations:create` | ✓ | ✓ |
-| `configurations:read_own` | ✓ | ✓ |
-| `configurations:read_all` | ✓ | |
-| `masters:read` / `masters:write` | ✓ | |
-| `users:manage` | ✓ | |
+| Permission                                       | admin | users |
+| ------------------------------------------------ | :---: | :---: |
+| `configurator:use` (wizard data + live estimate) |   ✓   |   ✓   |
+| `configurations:create`                          |   ✓   |   ✓   |
+| `configurations:read_own`                        |   ✓   |   ✓   |
+| `configurations:read_all`                        |   ✓   |       |
+| `masters:read` / `masters:write`                 |   ✓   |       |
+| `users:manage`                                   |   ✓   |       |
 
 Admins manage accounts in the **Users** screen (`/users`): add, edit (name, email, type, reset password), disable/enable, delete.
 

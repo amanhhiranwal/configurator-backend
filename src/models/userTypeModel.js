@@ -13,8 +13,13 @@ export async function syncUserTypes(db = pool) {
   }
   const { rows } = await db.query('SELECT id, name FROM user_types ORDER BY id');
   const stale = rows.filter((r) => USER_TYPES[r.name] !== r.id);
-  if (stale.length) console.warn('user_types rows not in auth.config.js:', stale.map((r) => `${r.id}:${r.name}`).join(', '));
+  if (stale.length)
+    console.warn(
+      'user_types rows not in auth.config.js:',
+      stale.map((r) => `${r.id}:${r.name}`).join(', '),
+    );
   return rows;
 }
 
-export const listUserTypes = () => pool.query('SELECT id, name FROM user_types ORDER BY id').then((r) => r.rows);
+export const listUserTypes = () =>
+  pool.query('SELECT id, name FROM user_types ORDER BY id').then((r) => r.rows);

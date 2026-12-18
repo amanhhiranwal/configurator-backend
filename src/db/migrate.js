@@ -11,7 +11,9 @@ async function run() {
     name TEXT PRIMARY KEY,
     applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`);
-  const done = new Set((await pool.query('SELECT name FROM schema_migrations')).rows.map((r) => r.name));
+  const done = new Set(
+    (await pool.query('SELECT name FROM schema_migrations')).rows.map((r) => r.name),
+  );
   const files = (await readdir(dir)).filter((f) => f.endsWith('.sql')).sort();
 
   for (const file of files) {
@@ -32,7 +34,10 @@ async function run() {
     }
   }
   const types = await syncUserTypes();
-  console.log('user types synced from auth.config.js:', types.map((t) => `${t.id}=${t.name}`).join(', '));
+  console.log(
+    'user types synced from auth.config.js:',
+    types.map((t) => `${t.id}=${t.name}`).join(', '),
+  );
   console.log('migrations up to date');
 }
 

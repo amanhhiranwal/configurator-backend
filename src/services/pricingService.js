@@ -21,13 +21,18 @@ export function studentsForGrade(g) {
 }
 
 export function kitsByGrade(state, catalog, mod) {
-  const studentsByGrade = new Map((state.grades || []).map((g) => [g.grade_id, studentsForGrade(g)]));
+  const studentsByGrade = new Map(
+    (state.grades || []).map((g) => [g.grade_id, studentsForGrade(g)]),
+  );
   const ratio = Math.max(1, Math.floor(num(mod.students_per_kit, 1)));
   const result = {};
   for (const gid of mod.grade_ids || []) {
     const students = studentsByGrade.get(gid) || 0;
     const override = mod.kit_overrides?.[gid];
-    result[gid] = override !== undefined && override !== null && override !== '' ? Math.max(0, Math.floor(num(override))) : Math.ceil(students / ratio);
+    result[gid] =
+      override !== undefined && override !== null && override !== ''
+        ? Math.max(0, Math.floor(num(override)))
+        : Math.ceil(students / ratio);
   }
   return result;
 }
@@ -38,7 +43,9 @@ export function calculateQuote(state, catalog) {
   const freeSessions = num(catalog.settings.free_faculty_sessions, 0);
 
   const totalStudents = (state.grades || []).reduce((s, g) => s + studentsForGrade(g), 0);
-  const selected = (state.modules || []).filter((m) => catalog.modules.has(m.module_id) && (m.grade_ids || []).length);
+  const selected = (state.modules || []).filter(
+    (m) => catalog.modules.has(m.module_id) && (m.grade_ids || []).length,
+  );
 
   const assignments = state.labs?.assignments || [];
   const rooms = assignments.length;
@@ -55,7 +62,9 @@ export function calculateQuote(state, catalog) {
     const unit = cat.kit_unit_price === null ? null : num(cat.kit_unit_price);
     if (unit === null) warnings.push(`Kit price not set for ${cat.name}`);
 
-    const labRooms = assignments.map((ids, i) => (ids.includes(m.module_id) ? i + 1 : null)).filter(Boolean);
+    const labRooms = assignments
+      .map((ids, i) => (ids.includes(m.module_id) ? i + 1 : null))
+      .filter(Boolean);
     const lines = labRooms.map((room, idx) => ({
       room,
       label: `${cat.name} Lab ${idx + 1} Kits`,
@@ -83,7 +92,9 @@ export function calculateQuote(state, catalog) {
     };
   });
 
-  const offSiteAmount = offSite ? money(num(offSite.price) * Math.max(0, Math.floor(num(faculty.teachers)))) : 0;
+  const offSiteAmount = offSite
+    ? money(num(offSite.price) * Math.max(0, Math.floor(num(faculty.teachers))))
+    : 0;
 
   const infraLines = [];
   if (state.infrastructure?.include) {
@@ -97,7 +108,9 @@ export function calculateQuote(state, catalog) {
   }
   const infraAmount = money(infraLines.reduce((s, l) => s + l.amount, 0));
 
-  const subtotal = money(moduleLines.reduce((s, m) => s + m.amount, 0) + offSiteAmount + infraAmount);
+  const subtotal = money(
+    moduleLines.reduce((s, m) => s + m.amount, 0) + offSiteAmount + infraAmount,
+  );
   const gstAmount = money((subtotal * gstPercent) / 100);
 
   return {
@@ -106,9 +119,22 @@ export function calculateQuote(state, catalog) {
     total_rooms: rooms,
     total_labs: moduleLines.reduce((s, m) => s + m.lines.length, 0),
     modules: moduleLines,
-    faculty_offsite: offSite ? { name: offSite.name, teachers: num(faculty.teachers), unit_price: num(offSite.price), amount: offSiteAmount } : null,
-    faculty_onsite: onSite ? { name: onSite.name, unit_price: num(onSite.price), sessions, free_sessions: freeSessions } : null,
-    infrastructure: { included: !!state.infrastructure?.include, lines: infraLines, amount: infraAmount },
+    faculty_offsite: offSite
+      ? {
+          name: offSite.name,
+          teachers: num(faculty.teachers),
+          unit_price: num(offSite.price),
+          amount: offSiteAmount,
+        }
+      : null,
+    faculty_onsite: onSite
+      ? { name: onSite.name, unit_price: num(onSite.price), sessions, free_sessions: freeSessions }
+      : null,
+    infrastructure: {
+      included: !!state.infrastructure?.include,
+      lines: infraLines,
+      amount: infraAmount,
+    },
     subtotal,
     gst_percent: gstPercent,
     gst_amount: gstAmount,

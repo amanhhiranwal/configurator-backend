@@ -18,7 +18,8 @@ export function recordLoginFailure(req) {
   const key = keyOf(req);
   const now = Date.now();
   const entry = failures.get(key);
-  if (!entry || entry.resetAt <= now) failures.set(key, { count: 1, resetAt: now + authConfig.loginWindowMs });
+  if (!entry || entry.resetAt <= now)
+    failures.set(key, { count: 1, resetAt: now + authConfig.loginWindowMs });
   else entry.count += 1;
 }
 

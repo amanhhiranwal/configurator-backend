@@ -4,6 +4,8 @@ import authRoutes from './auth.routes.js';
 import userRoutes from './user.routes.js';
 import masterRoutes from './master.routes.js';
 import configuratorRoutes from './configurator.routes.js';
+import auditRoutes from './audit.routes.js';
+
 
 const router = Router();
 
@@ -16,5 +18,6 @@ router.use(authenticate);
 router.use('/users', userRoutes);
 router.use('/masters', masterRoutes);
 router.use('/configurator', configuratorRoutes);
+router.use('/audit-logs', auditRoutes);
 
 export default router;

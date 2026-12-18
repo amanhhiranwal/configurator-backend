@@ -7,7 +7,11 @@
 // Column order here is the order shown in the table and form.
 
 const slugify = (s) =>
-  String(s).toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  String(s)
+    .toLowerCase()
+    .replace(/&/g, 'and')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
 
 const active = { name: 'is_active', label: 'Active', type: 'boolean', default: true };
 
@@ -19,7 +23,14 @@ export const masters = {
     orderBy: 'grade_number',
     displayField: 'name',
     fields: [
-      { name: 'grade_number', label: 'Grade number', type: 'number', required: true, min: 1, max: 12 },
+      {
+        name: 'grade_number',
+        label: 'Grade number',
+        type: 'number',
+        required: true,
+        min: 1,
+        max: 12,
+      },
       { name: 'name', label: 'Name', type: 'text', required: true },
       active,
     ],
@@ -33,10 +44,21 @@ export const masters = {
     displayField: 'name',
     fields: [
       { name: 'name', label: 'Name', type: 'text', required: true },
-      { name: 'slug', label: 'Slug', type: 'text', hint: 'Auto-generated from name if empty', beforeSave: (v, body) => v || slugify(body.name || '') },
+      {
+        name: 'slug',
+        label: 'Slug',
+        type: 'text',
+        hint: 'Auto-generated from name if empty',
+        beforeSave: (v, body) => v || slugify(body.name || ''),
+      },
       { name: 'description', label: 'Description', type: 'textarea', hideInTable: true },
       { name: 'image_url', label: 'Image URL', type: 'text', hideInTable: true },
-      { name: 'recommended_students_per_kit', label: 'Recommended students / kit', type: 'number', min: 1 },
+      {
+        name: 'recommended_students_per_kit',
+        label: 'Recommended students / kit',
+        type: 'number',
+        min: 1,
+      },
       { name: 'kit_unit_price', label: 'Kit unit price (₹)', type: 'number', min: 0 },
       { name: 'sort_order', label: 'Sort order', type: 'number', default: 0 },
       active,
@@ -61,13 +83,21 @@ export const masters = {
     orderBy: 'students_per_kit',
     displayField: 'label',
     fields: [
-      { name: 'students_per_kit', label: 'Students per kit', type: 'number', required: true, min: 1 },
+      {
+        name: 'students_per_kit',
+        label: 'Students per kit',
+        type: 'number',
+        required: true,
+        min: 1,
+      },
       {
         name: 'label',
         label: 'Label',
         type: 'text',
         hint: 'Auto-generated if empty',
-        beforeSave: (v, body) => v || `1 kit per ${body.students_per_kit} student${Number(body.students_per_kit) > 1 ? 's' : ''}`,
+        beforeSave: (v, body) =>
+          v ||
+          `1 kit per ${body.students_per_kit} student${Number(body.students_per_kit) > 1 ? 's' : ''}`,
       },
       active,
     ],
@@ -81,7 +111,13 @@ export const masters = {
     displayField: 'name',
     fields: [
       { name: 'name', label: 'Name', type: 'text', required: true },
-      { name: 'code', label: 'Code', type: 'text', required: true, beforeSave: (v, body) => v || slugify(body.name || '').replace(/-/g, '_') },
+      {
+        name: 'code',
+        label: 'Code',
+        type: 'text',
+        required: true,
+        beforeSave: (v, body) => v || slugify(body.name || '').replace(/-/g, '_'),
+      },
       { name: 'description', label: 'Description', type: 'textarea', hideInTable: true },
       { name: 'price', label: 'Price (₹)', type: 'number', required: true, min: 0 },
       {
@@ -107,7 +143,13 @@ export const masters = {
     displayField: 'name',
     fields: [
       { name: 'name', label: 'Name', type: 'text', required: true },
-      { name: 'code', label: 'Code', type: 'text', required: true, beforeSave: (v, body) => v || slugify(body.name || '').replace(/-/g, '_') },
+      {
+        name: 'code',
+        label: 'Code',
+        type: 'text',
+        required: true,
+        beforeSave: (v, body) => v || slugify(body.name || '').replace(/-/g, '_'),
+      },
       { name: 'description', label: 'Description', type: 'textarea', hideInTable: true },
       { name: 'price', label: 'Price (₹)', type: 'number', min: 0 },
       { name: 'sort_order', label: 'Sort order', type: 'number', default: 0 },

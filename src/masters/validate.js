@@ -32,7 +32,8 @@ export function buildValues(master, body, { partial }) {
         values[f.name] = v === true || v === 'true' || v === 1 || v === '1';
         break;
       case 'select':
-        if (!f.options.some((o) => o.value === v)) errors[f.name] = `${f.label} has an invalid value`;
+        if (!f.options.some((o) => o.value === v))
+          errors[f.name] = `${f.label} has an invalid value`;
         else values[f.name] = v;
         break;
       default:

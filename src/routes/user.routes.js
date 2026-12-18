@@ -13,5 +13,6 @@ router.post('/', asyncHandler(users.create));
 router.get('/:id', asyncHandler(users.get));
 router.put('/:id', asyncHandler(users.update));
 router.delete('/:id', asyncHandler(users.remove));
+router.post('/:id/send-reset', asyncHandler(users.sendReset));
 
 export default router;
