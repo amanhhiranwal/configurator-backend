@@ -9,8 +9,6 @@ function sanitize(data) {
   return copy;
 }
 
-// Audit fail ho jaye to bhi asli kaam (create/update/delete) fail nahi hona chahiye,
-// isliye error sirf console mein log hota hai.
 export async function logAudit({
   actor,
   action,

@@ -52,7 +52,7 @@ export const masters = {
         beforeSave: (v, body) => v || slugify(body.name || ''),
       },
       { name: 'description', label: 'Description', type: 'textarea', hideInTable: true },
-      { name: 'image_url', label: 'Image URL', type: 'text', hideInTable: true },
+      { name: 'image_url', label: 'Image', type: 'image', hideInTable: true },
       {
         name: 'recommended_students_per_kit',
         label: 'Recommended students / kit',
