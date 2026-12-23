@@ -9,6 +9,8 @@ import {
   configurationDetailView,
   configurationListView,
 } from '../views/configurationView.js';
+import {notify} from '../services/notificationService.js';
+import { pool } from '../db/pool.js';
 
 const seesAll = (req) => can(req, PERMISSIONS.CONFIGURATIONS_READ_ALL);
 
@@ -18,9 +20,22 @@ export async function list(req, res) {
 
 export async function get(req, res) {
   const row = await configurationModel.findById(Number(req.params.id) || 0);
+  const isOwner = Boolean(row) && Number(row.created_by) === Number(req.user.id);
+
   // 404 (not 403) for someone else's quote so ids can't be probed
-  if (!row || (!seesAll(req) && row.created_by !== req.user.id))
+  if (!row || (!seesAll(req) && !isOwner))
     throw new HttpError(404, 'Configuration not found');
+
+  if (row.created_by && !isOwner) {
+    await notify({
+      userId: row.created_by,
+      type: 'config_viewed',
+      message: 'Someone viewed your configuration',
+      link: `/quotes/${row.id}`,
+      dedupeKey: `view:${row.id}:${req.user.id}:${new Date().toISOString().slice(0, 10)}`,
+    });
+  }
+
   res.json(configurationDetailView(row));
 }
 
@@ -35,6 +50,16 @@ export async function create(req, res) {
   if (!String(c.institution || '').trim()) errors.institution = 'Institution name is required';
   if (Object.keys(errors).length) throw new HttpError(400, 'Validation failed', errors);
 
+  const finishes = state.labs?.finishes;
+  if (Array.isArray(finishes)){
+    const ids = finishes.map((f) => Number(f?.id) || 0);
+    const { rows } = await pool.query(
+      'SELECT id, name FROM finishes WHERE id = ANY($1::int[]) AND is_active', [ids],
+    );
+    const names = new Map(rows.map((r) => [r.id, r.name]));
+    state.labs.finishes = ids.map((id) => (names.has(id) ? { id, name:names.get(id)} : null));
+  }
+  
   const quote = calculateQuote(state, await catalogModel.loadPricingCatalog());
   if (!quote.total_students) throw new HttpError(400, 'Add at least one student');
   if (!quote.total_modules) throw new HttpError(400, 'Select at least one module');

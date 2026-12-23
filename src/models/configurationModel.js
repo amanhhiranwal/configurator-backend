@@ -63,3 +63,13 @@ export async function create({ customer: c, state, quote, createdBy }) {
   );
   return rows[0].id;
 }
+
+export const ensureShareId = (id, shareId) =>
+  pool
+    .query(
+      'UPDATE configurations SET share_id = COALESCE(share_id, $2) WHERE ID = $1 RETURNING share_id',
+      [id, shareId],
+    ).then((r)=> r.rows[0].share_id);
+
+export const clearShareId = (id) => 
+  pool.query('UPDATE configurations SET share_id = NULL WHERE id = $1', [id]);

@@ -19,6 +19,10 @@ export const PERMISSIONS = Object.freeze({
   CONFIGURATIONS_READ_ALL: 'configurations:read_all',
   USERS_MANAGE: 'users:manage',
   AUDIT_READ: 'audit:read',
+  PROPOSALS_CREATE: 'proposals:create',
+  PROPOSALS_READ_OWN: 'proposals:read_own',
+  PROPOSALS_READ_ALL: 'proposals:read_all',
+  PROPOSALS_UPDATE: 'proposals:update',
 });
 
 export const ROLE_PERMISSIONS = Object.freeze({
@@ -27,6 +31,8 @@ export const ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.CONFIGURATOR_USE,
     PERMISSIONS.CONFIGURATIONS_CREATE,
     PERMISSIONS.CONFIGURATIONS_READ_OWN,
+    PERMISSIONS.PROPOSALS_CREATE,
+    PERMISSIONS.PROPOSALS_READ_OWN,
   ],
 });
 

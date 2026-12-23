@@ -1,0 +1,567 @@
+﻿===== 001_masters.sql =====
+-- Master tables for the Makerspace configurator.
+-- Every master has: id, is_active, created_at, updated_at.
+
+CREATE OR REPLACE FUNCTION set_updated_at() RETURNS trigger AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Grades 1..12 (Students step, Modules grade matrix)
+CREATE TABLE IF NOT EXISTS grades (
+  id           SERIAL PRIMARY KEY,
+  grade_number INTEGER NOT NULL UNIQUE CHECK (grade_number BETWEEN 1 AND 12),
+  name         TEXT    NOT NULL UNIQUE,
+  is_active    BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Modules (Puppetry, Wood Working, AR / VR, ...)
+CREATE TABLE IF NOT EXISTS modules (
+  id                            SERIAL PRIMARY KEY,
+  name                          TEXT NOT NULL UNIQUE,
+  slug                          TEXT NOT NULL UNIQUE,
+  description                   TEXT,
+  image_url                     TEXT,
+  recommended_students_per_kit  INTEGER CHECK (recommended_students_per_kit > 0),
+  kit_unit_price                NUMERIC(12,2) CHECK (kit_unit_price >= 0),
+  sort_order                    INTEGER NOT NULL DEFAULT 0,
+  is_active                     BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at                    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at                    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Which grades a module is curated for (the enabled cells of the grade matrix)
+CREATE TABLE IF NOT EXISTS module_grades (
+  module_id INTEGER NOT NULL REFERENCES modules(id) ON DELETE CASCADE,
+  grade_id  INTEGER NOT NULL REFERENCES grades(id)  ON DELETE CASCADE,
+  PRIMARY KEY (module_id, grade_id)
+);
+
+-- Kit ratio options: "1 kit per N student(s)"
+CREATE TABLE IF NOT EXISTS kit_ratios (
+  id                SERIAL PRIMARY KEY,
+  students_per_kit  INTEGER NOT NULL UNIQUE CHECK (students_per_kit > 0),
+  label             TEXT NOT NULL,
+  is_active         BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Faculty training modes (On-site / Off-site)
+CREATE TABLE IF NOT EXISTS training_modes (
+  id          SERIAL PRIMARY KEY,
+  name        TEXT NOT NULL UNIQUE,
+  code        TEXT NOT NULL UNIQUE,
+  description TEXT,
+  price       NUMERIC(12,2) NOT NULL CHECK (price >= 0),
+  price_unit  TEXT NOT NULL CHECK (price_unit IN ('session', 'teacher')),
+  sort_order  INTEGER NOT NULL DEFAULT 0,
+  is_active   BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Lab configuration items (Outer Wall, Theme Door, Internal Theme)
+CREATE TABLE IF NOT EXISTS lab_config_items (
+  id          SERIAL PRIMARY KEY,
+  name        TEXT NOT NULL UNIQUE,
+  code        TEXT NOT NULL UNIQUE,
+  description TEXT,
+  price       NUMERIC(12,2) CHECK (price >= 0),
+  sort_order  INTEGER NOT NULL DEFAULT 0,
+  is_active   BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Customer details dropdowns
+CREATE TABLE IF NOT EXISTS roles (
+  id         SERIAL PRIMARY KEY,
+  name       TEXT NOT NULL UNIQUE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_active  BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS boards (
+  id         SERIAL PRIMARY KEY,
+  name       TEXT NOT NULL UNIQUE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_active  BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS timelines (
+  id         SERIAL PRIMARY KEY,
+  name       TEXT NOT NULL UNIQUE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_active  BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Global settings used by pricing / defaults (GST, free training sessions, room defaults)
+CREATE TABLE IF NOT EXISTS settings (
+  id          SERIAL PRIMARY KEY,
+  key         TEXT NOT NULL UNIQUE,
+  value       TEXT NOT NULL,
+  description TEXT,
+  is_active   BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+DO $$
+DECLARE t TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['grades','modules','kit_ratios','training_modes','lab_config_items','roles','boards','timelines','settings']
+  LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS trg_%1$s_updated ON %1$s', t);
+    EXECUTE format('CREATE TRIGGER trg_%1$s_updated BEFORE UPDATE ON %1$s FOR EACH ROW EXECUTE FUNCTION set_updated_at()', t);
+  END LOOP;
+END $$;
+===== 002_configurations.sql =====
+-- A saved quote produced by the configurator wizard.
+-- `state` is the wizard input (students, modules, labs, faculty, infrastructure);
+-- `quote` is the priced snapshot computed by the server at save time.
+
+CREATE TABLE IF NOT EXISTS configurations (
+  id              SERIAL PRIMARY KEY,
+  status          TEXT NOT NULL DEFAULT 'submitted' CHECK (status IN ('draft', 'submitted')),
+
+  first_name      TEXT NOT NULL,
+  last_name       TEXT,
+  email           TEXT NOT NULL,
+  phone           TEXT,
+  role_id         INTEGER REFERENCES roles(id) ON DELETE SET NULL,
+  institution     TEXT NOT NULL,
+  school_domain   TEXT,
+  board_id        INTEGER REFERENCES boards(id) ON DELETE SET NULL,
+  location        TEXT,
+  timeline_id     INTEGER REFERENCES timelines(id) ON DELETE SET NULL,
+  comments        TEXT,
+
+  total_students  INTEGER NOT NULL DEFAULT 0,
+  total_modules   INTEGER NOT NULL DEFAULT 0,
+  total_labs      INTEGER NOT NULL DEFAULT 0,
+  subtotal        NUMERIC(14,2) NOT NULL DEFAULT 0,
+  gst_percent     NUMERIC(5,2)  NOT NULL DEFAULT 0,
+  gst_amount      NUMERIC(14,2) NOT NULL DEFAULT 0,
+  total           NUMERIC(14,2) NOT NULL DEFAULT 0,
+
+  state           JSONB NOT NULL,
+  quote           JSONB NOT NULL,
+
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_configurations_created ON configurations (created_at DESC);
+
+DROP TRIGGER IF EXISTS trg_configurations_updated ON configurations;
+CREATE TRIGGER trg_configurations_updated BEFORE UPDATE ON configurations
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+===== 003_auth.sql =====
+-- User types are defined in src/config/auth.config.js and upserted into this table
+-- (by the migrate script and at server start). Ids are NOT serial: they come from the config.
+CREATE TABLE IF NOT EXISTS user_types (
+  id         INTEGER PRIMARY KEY,
+  name       TEXT NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS users (
+  id            SERIAL PRIMARY KEY,
+  name          TEXT NOT NULL,
+  email         TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  user_type_id  INTEGER NOT NULL REFERENCES user_types(id),
+  is_active     BOOLEAN NOT NULL DEFAULT TRUE,
+  last_login_at TIMESTAMPTZ,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_key ON users (lower(email));
+
+DROP TRIGGER IF EXISTS trg_users_updated ON users;
+CREATE TRIGGER trg_users_updated BEFORE UPDATE ON users
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- Who created a quote (users only see their own; admins see all).
+ALTER TABLE configurations ADD COLUMN IF NOT EXISTS created_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_configurations_created_by ON configurations (created_by);
+===== 004_password_reset.sql =====
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at    TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_password_reset_user ON password_reset_tokens (user_id);
+===== 005_audit_logs.sql =====
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id           BIGSERIAL PRIMARY KEY,
+  actor_id     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  actor_name   TEXT,
+  action       TEXT NOT NULL CHECK (action IN ('CREATE', 'UPDATE', 'DELETE')),
+  entity_type  TEXT NOT NULL,
+  entity_id    TEXT NOT NULL,
+  entity_label TEXT,
+  before_data  JSONB,
+  after_data   JSONB,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_entity ON audit_logs (entity_type, entity_id);
+===== 006_notifications.sql =====
+CREATE TABLE IF NOT EXISTS notifications (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type       TEXT NOT NULL,
+  message    TEXT NOT NULL,
+  link       TEXT,
+  dedupe_key TEXT,
+  read_at    TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (user_id, dedupe_key)
+);
+===== configurationModel.js =====
+import { pool } from '../db/pool.js';
+
+const LIST_COLS = `c.id, c.status, c.first_name, c.last_name, c.email, c.institution, c.location,
+  c.total_students, c.total_modules, c.total_labs, c.subtotal, c.gst_amount, c.total, c.created_at, c.created_by`;
+
+// ownerId = null -> all rows (admins); otherwise only that user's rows.
+export const list = (ownerId = null) =>
+  pool
+    .query(
+      `SELECT ${LIST_COLS}, u.name AS created_by_name,
+         ARRAY(SELECT m->>'name' FROM jsonb_array_elements(c.quote->'modules') m) AS module_names
+       FROM configurations c LEFT JOIN users u ON u.id = c.created_by
+       WHERE ($1::int IS NULL OR c.created_by = $1)
+       ORDER BY c.created_at DESC LIMIT 200`,
+      [ownerId],
+    )
+    .then((r) => r.rows);
+
+export const findById = (id) =>
+  pool
+    .query(
+      `SELECT c.*, r.name AS role, b.name AS board, t.name AS timeline, u.name AS created_by_name
+       FROM configurations c
+       LEFT JOIN roles r ON r.id = c.role_id
+       LEFT JOIN boards b ON b.id = c.board_id
+       LEFT JOIN timelines t ON t.id = c.timeline_id
+       LEFT JOIN users u ON u.id = c.created_by
+       WHERE c.id = $1`,
+      [id],
+    )
+    .then((r) => r.rows[0] ?? null);
+
+export async function create({ customer: c, state, quote, createdBy }) {
+  const { rows } = await pool.query(
+    `INSERT INTO configurations
+       (first_name, last_name, email, phone, role_id, institution, school_domain, board_id, location, timeline_id, comments,
+        total_students, total_modules, total_labs, subtotal, gst_percent, gst_amount, total, state, quote, created_by)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
+     RETURNING id`,
+    [
+      c.first_name.trim(),
+      c.last_name?.trim() || null,
+      c.email.trim(),
+      c.phone?.trim() || null,
+      c.role_id || null,
+      c.institution.trim(),
+      c.school_domain?.trim() || null,
+      c.board_id || null,
+      c.location?.trim() || null,
+      c.timeline_id || null,
+      c.comments?.trim() || null,
+      quote.total_students,
+      quote.total_modules,
+      quote.total_labs,
+      quote.subtotal,
+      quote.gst_percent,
+      quote.gst_amount,
+      quote.total,
+      JSON.stringify(state),
+      JSON.stringify(quote),
+      createdBy,
+    ],
+  );
+  return rows[0].id;
+}
+===== configurationView.js =====
+export const referenceOf = (id) => `CFG-${String(id).padStart(5, '0')}`;
+
+export const configurationSummaryView = (r) => ({ ...r, reference: referenceOf(r.id) });
+export const configurationListView = (rows) => rows.map(configurationSummaryView);
+export const configurationDetailView = (r) => ({ ...r, reference: referenceOf(r.id) });
+export const configurationCreatedView = (id, quote) => ({ id, reference: referenceOf(id), quote });
+
+// Shape consumed by the wizard (settings as a key/value object).
+export const wizardDataView = (d) => ({
+  ...d,
+  settings: Object.fromEntries(d.settings.map((s) => [s.key, s.value])),
+});
+===== pricingService.js =====
+// Pricing model (derived from the Figma prototype's sample quote):
+//  - Students are entered per grade (optionally split into sections).
+//  - For every selected module and ticked grade:  kits = ceil(students / students_per_kit)
+//    (the user can override kits per grade on the Ratio step).
+//  - Every lab (room) that contains a module gets its own full kit set:
+//      lab kit cost = kits(module) Ã— kit_unit_price      ("Puppetry Lab 1 Kits", "Puppetry Lab 2 Kits")
+//  - On-site faculty training is a flat fee per module and covers `free_faculty_sessions` sessions;
+//    each extra session costs the on-site price again, per module.   (assumption)
+//  - Off-site training is priced per teacher.
+//  - Infrastructure items (outer wall / theme door / internal theme) are priced per room (null price = â‚¹0).
+//  - GST is applied on the subtotal.
+
+const num = (v, d = 0) => (Number.isFinite(Number(v)) && v !== '' && v !== null ? Number(v) : d);
+const money = (v) => Math.round(v * 100) / 100;
+
+export function studentsForGrade(g) {
+  if (Array.isArray(g.sections) && g.sections.length) {
+    return g.sections.reduce((s, sec) => s + Math.max(0, Math.floor(num(sec.students))), 0);
+  }
+  return Math.max(0, Math.floor(num(g.students)));
+}
+
+export function kitsByGrade(state, catalog, mod) {
+  const studentsByGrade = new Map(
+    (state.grades || []).map((g) => [g.grade_id, studentsForGrade(g)]),
+  );
+  const ratio = Math.max(1, Math.floor(num(mod.students_per_kit, 1)));
+  const result = {};
+  for (const gid of mod.grade_ids || []) {
+    const students = studentsByGrade.get(gid) || 0;
+    const override = mod.kit_overrides?.[gid];
+    result[gid] =
+      override !== undefined && override !== null && override !== ''
+        ? Math.max(0, Math.floor(num(override)))
+        : Math.ceil(students / ratio);
+  }
+  return result;
+}
+
+export function calculateQuote(state, catalog) {
+  const warnings = [];
+  const gstPercent = num(catalog.settings.gst_percent, 0);
+  const freeSessions = num(catalog.settings.free_faculty_sessions, 0);
+
+  const totalStudents = (state.grades || []).reduce((s, g) => s + studentsForGrade(g), 0);
+  const selected = (state.modules || []).filter(
+    (m) => catalog.modules.has(m.module_id) && (m.grade_ids || []).length,
+  );
+
+  const assignments = state.labs?.assignments || [];
+  const rooms = assignments.length;
+
+  const faculty = state.faculty || {};
+  const onSite = faculty.include && faculty.on_site ? catalog.training.on_site : null;
+  const offSite = faculty.include && faculty.off_site ? catalog.training.off_site : null;
+  const sessions = Math.max(0, Math.floor(num(faculty.sessions, 0)));
+
+  const moduleLines = selected.map((m) => {
+    const cat = catalog.modules.get(m.module_id);
+    const kitMap = kitsByGrade(state, catalog, m);
+    const kitsPerLab = Object.values(kitMap).reduce((s, n) => s + n, 0);
+    const unit = cat.kit_unit_price === null ? null : num(cat.kit_unit_price);
+    if (unit === null) warnings.push(`Kit price not set for ${cat.name}`);
+
+    const labRooms = assignments
+      .map((ids, i) => (ids.includes(m.module_id) ? i + 1 : null))
+      .filter(Boolean);
+    const lines = labRooms.map((room, idx) => ({
+      room,
+      label: `${cat.name} Lab ${idx + 1} Kits`,
+      kits: kitsPerLab,
+      amount: money(kitsPerLab * (unit ?? 0)),
+    }));
+    if (!labRooms.length) warnings.push(`${cat.name} is not assigned to any lab`);
+
+    let facultyAmount = 0;
+    if (onSite) facultyAmount = num(onSite.price) * (1 + Math.max(0, sessions - freeSessions));
+
+    const kitsAmount = lines.reduce((s, l) => s + l.amount, 0);
+    return {
+      module_id: m.module_id,
+      name: cat.name,
+      students_per_kit: m.students_per_kit,
+      kit_unit_price: unit,
+      price_missing: unit === null,
+      kits_per_lab: kitsPerLab,
+      kits_by_grade: kitMap,
+      lines,
+      kits_amount: money(kitsAmount),
+      faculty_amount: money(facultyAmount),
+      amount: money(kitsAmount + facultyAmount),
+    };
+  });
+
+  const offSiteAmount = offSite
+    ? money(num(offSite.price) * Math.max(0, Math.floor(num(faculty.teachers))))
+    : 0;
+
+  const infraLines = [];
+  if (state.infrastructure?.include) {
+    for (let r = 0; r < rooms; r++) {
+      for (const [code, item] of Object.entries(catalog.labItems)) {
+        if (state.infrastructure.rooms?.[r]?.[code]) {
+          infraLines.push({ room: r + 1, code, label: item.name, amount: money(num(item.price)) });
+        }
+      }
+    }
+  }
+  const infraAmount = money(infraLines.reduce((s, l) => s + l.amount, 0));
+
+  const subtotal = money(
+    moduleLines.reduce((s, m) => s + m.amount, 0) + offSiteAmount + infraAmount,
+  );
+  const gstAmount = money((subtotal * gstPercent) / 100);
+
+  return {
+    total_students: totalStudents,
+    total_modules: moduleLines.length,
+    total_rooms: rooms,
+    total_labs: moduleLines.reduce((s, m) => s + m.lines.length, 0),
+    modules: moduleLines,
+    faculty_offsite: offSite
+      ? {
+          name: offSite.name,
+          teachers: num(faculty.teachers),
+          unit_price: num(offSite.price),
+          amount: offSiteAmount,
+        }
+      : null,
+    faculty_onsite: onSite
+      ? { name: onSite.name, unit_price: num(onSite.price), sessions, free_sessions: freeSessions }
+      : null,
+    infrastructure: {
+      included: !!state.infrastructure?.include,
+      lines: infraLines,
+      amount: infraAmount,
+    },
+    subtotal,
+    gst_percent: gstPercent,
+    gst_amount: gstAmount,
+    total: money(subtotal + gstAmount),
+    warnings: [...new Set(warnings)],
+  };
+}
+===== auth.config.js =====
+// Single place where user types and their permissions are defined.
+//
+//  * USER_TYPES is the source of truth for the `user_types` table: its ids and names are
+//    upserted into the database on `npm run db:migrate` and on every server start.
+//  * ROLE_PERMISSIONS drives RBAC. Add a user type by adding it to BOTH maps (the server
+//    refuses to start if they disagree) and, if it needs a new capability, to PERMISSIONS.
+
+export const USER_TYPES = Object.freeze({
+  admin: 1,
+  users: 2,
+});
+
+export const PERMISSIONS = Object.freeze({
+  MASTERS_READ: 'masters:read',
+  MASTERS_WRITE: 'masters:write',
+  CONFIGURATOR_USE: 'configurator:use', // wizard bootstrap data + live estimate
+  CONFIGURATIONS_CREATE: 'configurations:create',
+  CONFIGURATIONS_READ_OWN: 'configurations:read_own',
+  CONFIGURATIONS_READ_ALL: 'configurations:read_all',
+  USERS_MANAGE: 'users:manage',
+  AUDIT_READ: 'audit:read',
+});
+
+export const ROLE_PERMISSIONS = Object.freeze({
+  admin: Object.values(PERMISSIONS),
+  users: [
+    PERMISSIONS.CONFIGURATOR_USE,
+    PERMISSIONS.CONFIGURATIONS_CREATE,
+    PERMISSIONS.CONFIGURATIONS_READ_OWN,
+  ],
+});
+
+export const authConfig = Object.freeze({
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
+  allowSelfRegistration: process.env.ALLOW_SELF_REGISTRATION === 'true', // new accounts always get `defaultUserType`
+  defaultUserType: 'users',
+  minPasswordLength: 8,
+  loginMaxAttempts: 10, // failed logins per IP+email ...
+  loginWindowMs: 15 * 60 * 1000, // ... within this window
+  appUrl: process.env.APP_URL || 'http://localhost:5173',
+  resetTokenTtlMinutes: 60,
+  sessionMaxHours: Number(process.env.SESSION_MAX_HOURS || 168),
+});
+
+// ---- helpers (derived, don't edit) --------------------------------------------------------
+
+const idToName = Object.fromEntries(Object.entries(USER_TYPES).map(([name, id]) => [id, name]));
+
+export const userTypeName = (id) => idToName[id];
+export const userTypeId = (name) => USER_TYPES[name];
+export const permissionsFor = (typeName) => ROLE_PERMISSIONS[typeName] ?? [];
+
+export function assertAuthConfig() {
+  const ids = Object.values(USER_TYPES);
+  if (new Set(ids).size !== ids.length)
+    throw new Error('auth.config: USER_TYPES ids must be unique');
+  for (const name of Object.keys(USER_TYPES)) {
+    if (!ROLE_PERMISSIONS[name])
+      throw new Error(`auth.config: ROLE_PERMISSIONS is missing user type "${name}"`);
+  }
+  for (const name of Object.keys(ROLE_PERMISSIONS)) {
+    if (!(name in USER_TYPES))
+      throw new Error(`auth.config: ROLE_PERMISSIONS has unknown user type "${name}"`);
+  }
+  if (!(authConfig.defaultUserType in USER_TYPES))
+    throw new Error('auth.config: defaultUserType is not a user type');
+  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+    throw new Error('JWT_SECRET must be set (min 32 chars). Generate one: openssl rand -hex 32');
+  }
+  if (process.env.NODE_ENV === 'production' && process.env.JWT_SECRET.startsWith('replace-with')) {
+    throw new Error('JWT_SECRET still has the example value');
+  }
+}
+===== package.json =====
+{
+  "name": "configurator-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file=.env src/server.js",
+    "start": "node --env-file=.env src/server.js",
+    "db:migrate": "node --env-file=.env src/db/migrate.js",
+    "db:seed": "node --env-file=.env src/db/seed.js",
+    "db:setup": "npm run db:migrate && npm run db:seed",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.3",
+    "nodemailer": "^10.6.7",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3"
+  }
+}

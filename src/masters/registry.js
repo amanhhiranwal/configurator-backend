@@ -183,6 +183,19 @@ export const masters = {
     ],
   },
 
+  finishes: {
+    table: 'finishes',
+    label: 'Finishes',
+    singular: 'Finish',
+    orderBy: 'sort_order, name',
+    displayField: 'name',
+    fields: [
+      { name: 'name', label: 'Name', type: 'text', required: true },
+      { name: 'sort_order', label: 'sort_order', type: 'number', default:0 },
+      active,
+    ],
+  },
+
   timelines: {
     table: 'timelines',
     label: 'Timelines',

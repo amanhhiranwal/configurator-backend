@@ -1,0 +1,1 @@
+ALTER TABLE configurations ADD COLUMN IF NOT EXISTS share_id UUID;

@@ -4,7 +4,7 @@ const rows = (sql) => pool.query(sql).then((r) => r.rows);
 
 // Everything the wizard needs (active rows only), fetched in parallel.
 export async function loadWizardData() {
-  const [grades, modules, kitRatios, trainingModes, labItems, roles, boards, timelines, settings] =
+  const [grades, modules, kitRatios, trainingModes, labItems, roles, boards, timelines, settings, finishes] =
     await Promise.all([
       rows('SELECT id, grade_number, name FROM grades WHERE is_active ORDER BY grade_number'),
       rows(`SELECT m.id, m.name, m.slug, m.description, m.image_url, m.recommended_students_per_kit, m.kit_unit_price,
@@ -23,6 +23,7 @@ export async function loadWizardData() {
       rows('SELECT id, name FROM boards WHERE is_active ORDER BY sort_order, name'),
       rows('SELECT id, name FROM timelines WHERE is_active ORDER BY sort_order, name'),
       rows('SELECT key, value FROM settings WHERE is_active'),
+      rows('SELECT id, name FROM finishes WHERE is_active ORDER BY sort_order, name'),
     ]);
   return {
     grades,
@@ -34,6 +35,7 @@ export async function loadWizardData() {
     boards,
     timelines,
     settings,
+    finishes,
   };
 }
 

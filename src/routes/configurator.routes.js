@@ -4,6 +4,7 @@ import * as configurations from '../controllers/configurationController.js';
 import { PERMISSIONS } from '../config/auth.config.js';
 import { authorize, authorizeAny } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/error.js';
+import * as share from '../controllers/shareController.js';
 
 const router = Router();
 const use = authorize(PERMISSIONS.CONFIGURATOR_USE);
@@ -22,5 +23,8 @@ router.post(
   authorize(PERMISSIONS.CONFIGURATIONS_CREATE),
   asyncHandler(configurations.create),
 );
+
+router.post('/configurations/:id/share', readQuotes, asyncHandler(share.create));
+router.delete('/configurations/:id/share', readQuotes, asyncHandler(share.revoke));
 
 export default router;
