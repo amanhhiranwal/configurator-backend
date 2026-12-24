@@ -27,4 +27,10 @@ router.post(
 router.post('/configurations/:id/share', readQuotes, asyncHandler(share.create));
 router.delete('/configurations/:id/share', readQuotes, asyncHandler(share.revoke));
 
+const create = authorize(PERMISSIONS.CONFIGURATIONS_CREATE);
+
+router.post('/drafts', create, asyncHandler(configurations.createDraft));
+router.get('/drafts/:id', create, asyncHandler(configurations.getDraft));
+router.put('/drafts/:id', create, asyncHandler(configurations.updateDraft));
+router.delete('/drafts/:id', create, asyncHandler(configurations.deleteDraft));
 export default router;
